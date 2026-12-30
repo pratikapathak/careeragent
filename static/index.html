@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CareerAgent</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font:16px/1.6 'DM Sans',sans-serif;background:#f9f7fb;color:#34104a}
+header{background:linear-gradient(#1c0838,#7b3fbf);color:#fff;padding:32px max(20px,calc(50% - 460px))}
+h1,h2,h3{font-family:Manrope,sans-serif;line-height:1.2}h1{font-size:44px;margin:0}
+main{max-width:920px;margin:auto;padding:16px 20px}section{margin:32px 0}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.c{background:#f0e9f4;border-radius:14px;padding:14px;margin:8px 0}
+input,select,textarea,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #bba7cc;box-sizing:border-box;max-width:100%}
+textarea,.w{width:100%}button{background:#571f6e;color:#fff;cursor:pointer;border:0;margin:4px 0}
+nav a{color:#fff;margin-right:14px}pre{white-space:pre-wrap;font:inherit}
+progress{width:100%;accent-color:#571f6e}#msg{position:fixed;bottom:12px;left:12px;right:12px;background:#341044;color:#fff;padding:12px;border-radius:8px;display:none}
+</style>
+<header><nav><a href="#discover">Discover</a><a href="#result">Plan</a><a href="#connect">Connect</a><a href="#account">Account</a></nav>
+<h1>CareerAgent</h1><p>Beyond degrees: an AI career co-pilot for skills-first futures</p></header>
+<main>
+<section><h2>Explore a role</h2><div id="roles" class="g"></div></section>
+<section id="edu"><h2>Step 1: Your education</h2><p>Used for your profile only. It never changes your score.</p>
+<div class="g"><select id="degree"><option value="">Qualification</option><option>School</option><option>Diploma</option><option>Bachelor's</option><option>Master's</option><option>Other</option></select>
+<input id="branch" placeholder="Branch or stream"><input id="year" placeholder="Year of study or passing"><input id="college" placeholder="College (optional)"></div><button id="next">Next</button></section>
+<section id="discover" hidden><h2>Step 2: Your skills</h2>
+<select id="role" class="w"></select><p><textarea id="text" rows="4" placeholder="Your goals, skills and experience. Example: I use Excel and MySQL"></textarea></p>
+<label>Or add a resume (PDF/TXT) <input type="file" id="file" accept=".pdf,.txt"></label><br><button id="go">Show matching jobs</button><div id="jobs"></div></section>
+<section id="result"><h2>Step 3: Your roadmap</h2><div id="out" class="c">Run an analysis to see your plan here.</div></section>
+<section id="connect"><h2>Mentor review</h2><p>Sign in to ask a mentor to check your plan.</p><textarea id="note" rows="2" placeholder="Your question"></textarea><button id="ask">Send to mentor</button><div id="reviews"></div></section>
+<section id="account"><h2>Account</h2><p id="who">Accounts save your plan and progress.</p>
+<div class="g"><input id="name" placeholder="Name (new users)"><input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password"><input id="code" placeholder="Mentor code (optional)"></div>
+<label><input type="checkbox" id="consent"> I consent to storing my details and skills.</label><br>
+<button id="register">Create account</button> <button id="login">Sign in</button> <button id="logout">Sign out</button> <button id="delete">Delete my data</button></section>
+<section><h2>Guidance you can trust</h2><p>Each suggestion shows why. Uncertain matches are flagged. Degrees are not scored. Advice supports your decisions and does not promise a job.</p></section>
+</main><div id="msg" role="status"></div>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let ROLES={},me=null;
+const say=t=>{$('msg').textContent=t;$('msg').style.display='block';setTimeout(()=>$('msg').style.display='none',4000)};
+async function api(u,d){const o=d?{method:'POST',body:d instanceof FormData?d:JSON.stringify(d),headers:d instanceof FormData?{}:{'Content-Type':'application/json'}}:{};
+ const r=await fetch('/api/'+u,o),j=await r.json();if(!r.ok){say(j.error);throw j}return j}
+function show(p){const pr=me?.progress||{};
+ $('out').innerHTML=`<h3>${esc(p.role)}: ${p.coverage}% covered</h3><progress max="100" value="${p.coverage}"></progress>
+ <p>You have: ${esc(p.matched.join(', ')||'none yet')}</p>`+
+ p.unsure.map(u=>`<p>Uncertain: "${esc(u.typed)}" may mean ${esc(u.maybe)} (not counted). Edit your text to confirm.</p>`).join('')+
+ p.recs.map(r=>`<div class="c"><h3>${esc(r.skill)}</h3><p>${esc(r.course)}. ${esc(r.project)}.<br><small>${esc(r.why)}</small></p><ul>${(r.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
+ ${me?`<label><input type="checkbox" data-s="${esc(r.skill)}" ${pr[r.skill]?.done?'checked':''}> Done</label>
+ <select data-r="${esc(r.skill)}">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${pr[r.skill]?.rating==n?'selected':''}>${n?n+' of 5 helpful':'Rate'}</option>`).join('')}</select>`:''}</div>`).join('')+
+ `<h3>Roadmap (${esc(p.roadmap.source)})</h3><pre>${esc(p.roadmap.text)}</pre><h3>People and channels to follow</h3>`+(p.people||[]).map(n=>`<div class="c"><b>${esc(n)}</b><br><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(n)}">YouTube</a> · <a target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(n)}">LinkedIn</a></div>`).join('')}
+async function load(){const r=await fetch('/api/me');me=r.ok?await r.json():null;
+ $('who').textContent=me?'Signed in as '+me.name+(me.mentor?' (mentor)':''):'Accounts save your plan and progress.';
+ $('reviews').innerHTML=(me?.reviews||[]).map(v=>`<div class="c"><b>${esc(v.name)}</b>: ${esc(v.note)}<br>${me.mentor&&v.data?`<small>${esc(JSON.parse(v.data).role)}, gaps: ${esc(JSON.parse(v.data).gaps.join(', '))}</small><br>`:''}${v.reply?'Mentor: '+esc(v.reply):me.mentor?`<button data-v="${v.id}">Reply</button>`:'Waiting for a mentor'}</div>`).join('');
+ if(me?.plan){$('discover').hidden=false;for(const k of EDU)$(k).value=me.plan.edu?.[k]||'';$('text').value=me.plan.text;$('role').value=me.plan.role;show(me.plan)}else $('out').textContent='Run an analysis to see your plan here.'}
+const EDU=['degree','branch','year','college'];
+$('next').onclick=()=>{if(!$('degree').value||!$('branch').value)return say('Choose your qualification and branch.');$('discover').hidden=false;$('discover').scrollIntoView()};
+$('go').onclick=async()=>{const m=await api('match',{text:$('text').value});
+ $('jobs').innerHTML='<h3>Jobs that fit your skills</h3><p><small>Trend ranks: LinkedIn India Jobs on the Rise 2026.</small></p>'+m.map(j=>`<div class="c"><b>${esc(j.role)}</b> ${j.trend?'(Trending #'+j.trend+')':''}<br>${j.coverage}% match. Missing: ${esc(j.gaps.join(', ')||'nothing')}<br><button data-job="${esc(j.role)}">Get roadmap</button></div>`).join('')};
+$('jobs').onclick=async e=>{const role=e.target.dataset.job;if(!role)return;$('role').value=role;
+ const p=await api('analyse',{role,text:$('text').value,edu:Object.fromEntries(EDU.map(k=>[k,$(k).value]))});show(p);$('result').scrollIntoView()};
+$('file').onchange=async e=>{const f=new FormData();f.append('file',e.target.files[0]);const s=(await api('resume',f)).skills;$('text').value=[$('text').value,...s].filter(Boolean).join(', ');say(s.length+' skills found')};
+for(const a of ['register','login'])$(a).onclick=async()=>{await api(a,Object.fromEntries(['name','email','password','code'].map(k=>[k,$(k).value]).concat([['consent',$('consent').checked]])));await load();say('Signed in')};
+$('logout').onclick=async()=>{await api('logout',{});location.reload()};
+$('delete').onclick=async()=>{if(confirm('Delete your account and data?')){await api('delete',{});location.reload()}};
+$('ask').onclick=async()=>{await api('review',{text:$('note').value});$('note').value='';await load();say('Sent')};
+$('reviews').onclick=async e=>{const id=e.target.dataset.v;if(id){const t=prompt('Your reply');if(t){await api('review',{id,text:t});load()}}};
+$('out').onchange=async e=>{const s=e.target.dataset.s||e.target.dataset.r;if(!s)return;
+ const done=$('out').querySelector(`[data-s="${s}"]`).checked,rating=+$('out').querySelector(`[data-r="${s}"]`).value;
+ await api('progress',{skill:s,done,rating});me.progress[s]={done,rating};say('Saved. Analyse again to update your plan.')};
+(async()=>{ROLES=await api('roles');for(const [n,s] of Object.entries(ROLES)){$('role').add(new Option(n));
+ const b=document.createElement('button');b.textContent=n;b.onclick=()=>{$('role').value=n;say('Key skills: '+Object.keys(s).join(', ')+'. Starter project uses '+Object.keys(s)[0]+'.')};$('roles').append(b)}load()})();
+</script></html>
